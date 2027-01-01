@@ -13,7 +13,7 @@ permissions:
 jobs:
   release:
     name: GitHub release
-    runs-on: ubuntu-latest
+    runs-on: eden
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
