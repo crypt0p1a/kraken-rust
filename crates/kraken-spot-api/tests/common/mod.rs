@@ -4,7 +4,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use kraken_spot_api::{PrivateApi, PublicApi, RateLimiter, RestOptions};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256, Sha512};
