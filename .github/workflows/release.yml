@@ -15,7 +15,7 @@ jobs:
     name: GitHub release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: The tag is the version of the code, with its changelog
         run: scripts/check-release.sh "${GITHUB_REF_NAME}"

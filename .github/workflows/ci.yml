@@ -30,7 +30,7 @@ jobs:
     name: Secrets (gitleaks + trufflehog)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: gitleaks, whole history (default rules + entropy rules of .gitleaks.toml)
@@ -42,7 +42,7 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo ghcr.io/gitleaks/gitleaks:v8.28.0 \
             dir /repo --config /repo/.gitleaks.toml --redact --no-banner --exit-code 1
       - name: trufflehog, whole history (verified and unverified secrets)
-        uses: trufflesecurity/trufflehog@v3.90.8
+        uses: trufflesecurity/trufflehog@v3.101.0
         with:
           extra_args: --results=verified,unknown,unverified
       - name: no credentials file committed
@@ -55,7 +55,7 @@ jobs:
     name: Format and clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -73,7 +73,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
@@ -85,7 +85,7 @@ jobs:
         run: cargo test --workspace --locked --doc
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-${{ matrix.os }}
           path: target/nextest/ci/junit.xml
@@ -99,7 +99,7 @@ jobs:
       # the loop of the executable needs the real Kraken: checked by the docker job instead
       IGNORED: --ignore-filename-regex (kraken-trading-bot/src/main\.rs|uniffi-bindgen/src/)
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools-preview
@@ -121,7 +121,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Minimum coverage
         run: cargo llvm-cov report --summary-only --fail-under-lines 95 $IGNORED
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: |
@@ -129,7 +129,7 @@ jobs:
             coverage/html
       - name: Codecov (when the CODECOV_TOKEN secret is set)
         if: env.CODECOV_TOKEN != ''
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -149,7 +149,7 @@ jobs:
           - { name: linux-aarch64, os: ubuntu-24.04-arm, targets: aarch64-unknown-linux-gnu }
           - { name: windows, os: windows-latest, targets: windows }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -162,7 +162,7 @@ jobs:
       - name: Build the libraries of kraken-ffi
         shell: bash
         run: scripts/build.sh ${{ matrix.targets }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kraken-ffi-${{ matrix.name }}
           path: dist/
@@ -171,7 +171,7 @@ jobs:
     name: Swift bindings (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # Swift is installed on the Ubuntu runners
@@ -205,7 +205,7 @@ jobs:
             rust-targets: x86_64-unknown-linux-gnu
             tasks: :kraken-multiplatform:jvmTest :kraken-multiplatform:linuxX64Test
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Rust targets
         shell: bash
@@ -218,16 +218,16 @@ jobs:
       # gradle/rust.versions.toml. Not the other catalogs: gradle/extended is downloaded by Gradle,
       # after this step
       - name: Cache of the generator of the Kotlin bindings
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/uniffi/bindgen
           key: uniffi-bindgen-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/rust.versions.toml') }}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
       # the wrapper of the repository (gradle/wrapper), validated by setup-gradle
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Android NDK, cross compilers of Linux and Windows
         if: runner.os == 'macOS'
         run: |
@@ -242,14 +242,14 @@ jobs:
         run: ./gradlew ${{ matrix.tasks }} --console=plain
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-kmp-${{ matrix.name }}
           path: platforms/kotlin-multiplatform/build/test-results/**/*.xml
           if-no-files-found: ignore
       - name: Libraries
         if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: kraken-multiplatform
           path: |
@@ -260,7 +260,7 @@ jobs:
     name: Apple (XCFramework, tests on macOS and on the iOS simulator)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -273,7 +273,7 @@ jobs:
         run: |
           cd platforms/apple
           zip -qr ../../kraken-swift-package.zip Package.swift Sources KrakenFFI.xcframework
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kraken-swift-package
           path: kraken-swift-package.zip
@@ -288,13 +288,13 @@ jobs:
           - { arch: amd64, os: ubuntu-latest }
           - { arch: arm64, os: ubuntu-24.04-arm }
     steps:
-      - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
       # the cache mounts of the Dockerfile (registry, target) live in the runner, lost after the job:
       # kept in the cache of GitHub, then put back into BuildKit before the build
       - name: Cache of the cargo mounts of the Dockerfile
         id: cargo-mounts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             cargo-registry
@@ -311,7 +311,7 @@ jobs:
           skip-extraction: ${{ steps.cargo-mounts.outputs.cache-hit }}
       # the layers (the base images) in the cache of GitHub too
       - name: Build the image of kraken-trading-bot
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -343,7 +343,7 @@ jobs:
     name: Each crate alone (no uniffi feature)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: |
@@ -358,7 +358,7 @@ jobs:
     name: Vulnerabilities of the dependencies
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit
@@ -369,7 +369,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
@@ -378,7 +378,7 @@ jobs:
       - run: cargo nextest run -p kraken-spot-api --locked --profile live --run-ignored only --test live_market
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-live-public
           path: target/nextest/live/junit.xml
@@ -392,7 +392,7 @@ jobs:
       KRAKEN_API_KEY: ${{ secrets.KRAKEN_API_KEY }}
       KRAKEN_API_SECRET: ${{ secrets.KRAKEN_API_SECRET }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
@@ -407,7 +407,7 @@ jobs:
           -p kraken-trading-bot --test live_dry_run
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-live-private
           path: target/nextest/live/junit.xml
@@ -426,7 +426,7 @@ jobs:
       checks: write
       pull-requests: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: junit-*
           path: junit
