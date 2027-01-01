@@ -2,7 +2,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use kraken_network::{
     FundingClient, FundingMethod, KrakenError, PrivateClient, PublicClient, RateLimiter,
     RestOptions,
