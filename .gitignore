@@ -13,13 +13,6 @@
 # libraries built by scripts/build.sh
 /dist
 
-# the managers and the database of the bot, local to each installation
-/managers.yaml
-/managers.yml
-*.sqlite
-*.sqlite-shm
-*.sqlite-wal
-
 # Gradle
 .gradle
 .kotlin
