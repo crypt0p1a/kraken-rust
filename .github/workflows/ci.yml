@@ -25,10 +25,13 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
 
+# The self-hosted runners (eden, the Mac of Cryptopia) keep their files between jobs, so the code
+# of a pull request from a fork never runs on them, even once approved: those jobs fall back on
+# GitHub's runners (ubuntu-latest, macos-latest)
 jobs:
   secrets:
     name: Secrets (gitleaks + trufflehog)
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,7 +56,7 @@ jobs:
 
   lint:
     name: Format and clippy
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -69,7 +72,7 @@ jobs:
     name: Tests (${{ matrix.name }})
     # the Mac of Cryptopia (m1-mac) for macOS, but GitHub's for the pull requests of forks: its
     # runner keeps its files between the jobs, and the code of a fork doesn't run on it
-    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || matrix.os }}
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || (github.event.pull_request.head.repo.fork && matrix.os == 'eden' && 'ubuntu-latest' || matrix.os) }}
     # one Mac, one job at a time: a job that hangs doesn't hold the others
     timeout-minutes: 60
     strategy:
@@ -101,7 +104,7 @@ jobs:
 
   coverage:
     name: Coverage
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       # the generator of the bindings, a command line: checked by the jobs of Kotlin and Swift
@@ -146,7 +149,7 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
-    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || matrix.os }}
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || (github.event.pull_request.head.repo.fork && matrix.os == 'eden' && 'ubuntu-latest' || matrix.os) }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -192,7 +195,7 @@ jobs:
   kotlin-multiplatform:
     name: Kotlin Multiplatform (${{ matrix.name }})
     # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
-    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || matrix.os }}
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || (github.event.pull_request.head.repo.fork && matrix.os == 'eden' && 'ubuntu-latest' || matrix.os) }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -310,7 +313,7 @@ jobs:
 
   crates:
     name: Each crate alone (no uniffi feature)
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -325,7 +328,7 @@ jobs:
 
   audit:
     name: Vulnerabilities of the dependencies
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
@@ -336,7 +339,7 @@ jobs:
   live-public:
     name: Contract of the public API (real Kraken)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -356,7 +359,7 @@ jobs:
   live-private:
     name: Contract of the private API (real Kraken, read only)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     env:
       KRAKEN_API_KEY: ${{ secrets.KRAKEN_API_KEY }}
       KRAKEN_API_SECRET: ${{ secrets.KRAKEN_API_SECRET }}
@@ -388,7 +391,7 @@ jobs:
     name: Test report
     needs: [test, kotlin-multiplatform, live-public, live-private]
     if: ${{ !cancelled() }}
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     permissions:
       actions: read
       checks: write
