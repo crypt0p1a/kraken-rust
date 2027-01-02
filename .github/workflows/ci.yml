@@ -211,6 +211,12 @@ jobs:
             tasks: >-
               :kraken-multiplatform:jvmTest :kraken-multiplatform:iosSimulatorArm64Test
               :kraken-multiplatform:macosArm64Test :kraken-multiplatform:assemble -PreleaseBuild=true
+            # the Mac has 8 GB for Gradle, Kotlin/Native and cargo together: fewer workers, one
+            # heap for Gradle and the Kotlin compiler instead of the 4 GB of each of
+            # gradle.properties
+            gradle-flags: >-
+              --max-workers=2 -Dorg.gradle.parallel=false
+              -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process
           # the tests on Linux, which macOS can build but not run
           - name: linux
             os: eden
@@ -261,7 +267,7 @@ jobs:
           echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
       - name: Build and test
-        run: ./gradlew ${{ matrix.tasks }} --console=plain
+        run: ./gradlew ${{ matrix.tasks }} ${{ matrix.gradle-flags }} --console=plain
       - name: Test report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
