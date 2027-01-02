@@ -191,7 +191,9 @@ jobs:
 
   kotlin-multiplatform:
     name: Kotlin Multiplatform (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || matrix.os }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -200,7 +202,7 @@ jobs:
           # AAR (every ABI), the klibs of iOS, macOS, Linux and Windows. The tests of the hosts of
           # the runner: the JVM, the iOS simulator and macOS
           - name: all-targets
-            os: macos-latest
+            mac: true
             rust-targets: >-
               aarch64-apple-darwin x86_64-apple-darwin
               aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
@@ -238,14 +240,24 @@ jobs:
           java-version: "21"
       # the wrapper of the repository (gradle/wrapper), validated by setup-gradle
       - uses: gradle/actions/setup-gradle@v6
-      - name: Android NDK, cross compilers of Linux and Windows
-        if: runner.os == 'macOS'
+      # the Mac of Cryptopia has the Android NDK and the cross compilers installed, with
+      # ANDROID_NDK_LATEST_HOME in the environment of its runner. GitHub's Mac, for the forks, has
+      # the NDK but installs the compilers from Homebrew
+      - name: Cross compilers of Linux and Windows
+        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
         run: |
-          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           brew tap messense/macos-cross-toolchains
           # Homebrew 7 refuses to load the formulae of a tap which isn't trusted
           brew trust --tap messense/macos-cross-toolchains
           brew install x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu mingw-w64
+      - name: Android NDK, linkers of Linux
+        if: runner.os == 'macOS'
+        run: |
+          for tool in x86_64-linux-gnu-gcc aarch64-linux-gnu-gcc x86_64-w64-mingw32-gcc; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool is missing on this runner"; exit 1; }
+          done
+          test -d "$ANDROID_NDK_LATEST_HOME" || { echo "::error::no Android NDK on this runner"; exit 1; }
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
       - name: Build and test

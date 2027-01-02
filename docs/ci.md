@@ -24,6 +24,15 @@
   an artifact
 - **audit**: `cargo audit` of the dependencies
 
+## Runners
+
+Linux x86_64 jobs run on the organization's own server (label `eden`), macOS and iOS jobs on its
+own Mac (`self-hosted, macOS, ARM64`), and Linux aarch64 and Windows on GitHub's runners. Pull
+requests from forks run their macOS jobs on GitHub's Mac instead: the self-hosted runners keep their
+files between jobs. The Mac has Xcode, the Android SDK and NDK (`ANDROID_NDK_LATEST_HOME` in its
+runner's environment) and the cross compilers of [toolchains](toolchains.md); Rust and the JDK are
+installed by the jobs.
+
 The runs of a pull request are cancelled by a new push to it; the runs of `main` always go to the
 end, to save the caches the pull requests start from.
 
