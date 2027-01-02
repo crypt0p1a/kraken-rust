@@ -41,14 +41,26 @@ swift() {
 
 ios() {
   apple_libraries
-  # the first iPhone simulator available
+  # the first iPhone simulator available, or else one made on the latest iOS runtime: a user that
+  # never opened Xcode, as the account of a runner, has no simulator yet
   local simulator
   simulator="$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
-print(next(device["udid"] for runtime, list in sorted(devices.items(), reverse=True)
-           if "iOS" in runtime for device in list if device["name"].startswith("iPhone")))
+print(next((device["udid"] for runtime, list in sorted(devices.items(), reverse=True)
+            if "iOS" in runtime for device in list if device["name"].startswith("iPhone")), ""))
 ')"
+  if [ -z "$simulator" ]; then
+    simulator="$(xcrun simctl list runtimes devicetypes -j | python3 -c '
+import json, sys
+found = json.load(sys.stdin)
+runtime = [r for r in found["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]][-1]
+iphones = [t for t in runtime.get("supportedDeviceTypes", found["devicetypes"])
+           if t["name"].startswith("iPhone")]
+iphone = max(iphones, key=lambda t: t.get("minRuntimeVersion", 0))
+print(runtime["identifier"], iphone["identifier"])
+' | { read -r runtime devicetype && xcrun simctl create "Kraken iPhone" "$devicetype" "$runtime"; })"
+  fi
   (cd "$APPLE" && xcodebuild test -scheme Kraken -destination "id=$simulator" -quiet)
 }
 
