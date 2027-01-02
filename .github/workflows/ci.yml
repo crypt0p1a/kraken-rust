@@ -25,10 +25,13 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
 
+# The self-hosted runners (eden, the Mac of Cryptopia) keep their files between jobs, so the code
+# of a pull request from a fork never runs on them, even once approved: those jobs fall back on
+# GitHub's runners (ubuntu-latest, macos-latest)
 jobs:
   secrets:
     name: Secrets (gitleaks + trufflehog)
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,7 +56,7 @@ jobs:
 
   lint:
     name: Format and clippy
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -66,12 +69,20 @@ jobs:
       - run: scripts/check-release.sh
 
   test:
-    name: Tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: Tests (${{ matrix.name }})
+    # the Mac of Cryptopia (m1-mac) for macOS, but GitHub's for the pull requests of forks: its
+    # runner keeps its files between the jobs, and the code of a fork doesn't run on it
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || (github.event.pull_request.head.repo.fork && matrix.os == 'eden' && 'ubuntu-latest' || matrix.os) }}
+    # one Mac, one job at a time: a job that hangs doesn't hold the others
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [eden, ubuntu-24.04-arm, macos-latest, windows-latest]
+        include:
+          - { name: eden, os: eden }
+          - { name: ubuntu-24.04-arm, os: ubuntu-24.04-arm }
+          - { name: macos, mac: true }
+          - { name: windows-latest, os: windows-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -87,13 +98,13 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: junit-${{ matrix.os }}
+          name: junit-${{ matrix.name }}
           path: target/nextest/ci/junit.xml
           if-no-files-found: ignore
 
   coverage:
     name: Coverage
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
       # the generator of the bindings, a command line: checked by the jobs of Kotlin and Swift
@@ -137,14 +148,16 @@ jobs:
 
   build:
     name: Build ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || (github.event.pull_request.head.repo.fork && matrix.os == 'eden' && 'ubuntu-latest' || matrix.os) }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: android, os: eden, targets: android }
-          - { name: ios, os: macos-latest, targets: ios }
-          - { name: macos, os: macos-latest, targets: macos }
+          - { name: ios, mac: true, targets: ios }
+          - { name: macos, mac: true, targets: macos }
           - { name: linux-x86_64, os: eden, targets: x86_64-unknown-linux-gnu }
           - { name: linux-aarch64, os: ubuntu-24.04-arm, targets: aarch64-unknown-linux-gnu }
           - { name: windows, os: windows-latest, targets: windows }
@@ -181,7 +194,9 @@ jobs:
 
   kotlin-multiplatform:
     name: Kotlin Multiplatform (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || (github.event.pull_request.head.repo.fork && matrix.os == 'eden' && 'ubuntu-latest' || matrix.os) }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -190,7 +205,7 @@ jobs:
           # AAR (every ABI), the klibs of iOS, macOS, Linux and Windows. The tests of the hosts of
           # the runner: the JVM, the iOS simulator and macOS
           - name: all-targets
-            os: macos-latest
+            mac: true
             rust-targets: >-
               aarch64-apple-darwin x86_64-apple-darwin
               aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
@@ -199,6 +214,12 @@ jobs:
             tasks: >-
               :kraken-multiplatform:jvmTest :kraken-multiplatform:iosSimulatorArm64Test
               :kraken-multiplatform:macosArm64Test :kraken-multiplatform:assemble -PreleaseBuild=true
+            # the Mac has 8 GB for Gradle, Kotlin/Native and cargo together: fewer workers, one
+            # heap for Gradle and the Kotlin compiler instead of the 4 GB of each of
+            # gradle.properties
+            gradle-flags: >-
+              --max-workers=2 -Dorg.gradle.parallel=false
+              -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process
           # the tests on Linux, which macOS can build but not run
           - name: linux
             os: eden
@@ -228,18 +249,28 @@ jobs:
           java-version: "21"
       # the wrapper of the repository (gradle/wrapper), validated by setup-gradle
       - uses: gradle/actions/setup-gradle@v6
-      - name: Android NDK, cross compilers of Linux and Windows
-        if: runner.os == 'macOS'
+      # the Mac of Cryptopia has the Android NDK and the cross compilers installed, with
+      # ANDROID_NDK_LATEST_HOME in the environment of its runner. GitHub's Mac, for the forks, has
+      # the NDK but installs the compilers from Homebrew
+      - name: Cross compilers of Linux and Windows
+        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
         run: |
-          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           brew tap messense/macos-cross-toolchains
           # Homebrew 7 refuses to load the formulae of a tap which isn't trusted
           brew trust --tap messense/macos-cross-toolchains
           brew install x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu mingw-w64
+      - name: Android NDK, linkers of Linux
+        if: runner.os == 'macOS'
+        run: |
+          for tool in x86_64-linux-gnu-gcc aarch64-linux-gnu-gcc x86_64-w64-mingw32-gcc; do
+            command -v "$tool" >/dev/null || { echo "::error::$tool is missing on this runner"; exit 1; }
+          done
+          test -d "$ANDROID_NDK_LATEST_HOME" || { echo "::error::no Android NDK on this runner"; exit 1; }
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc" >> "$GITHUB_ENV"
       - name: Build and test
-        run: ./gradlew ${{ matrix.tasks }} --console=plain
+        run: ./gradlew ${{ matrix.tasks }} ${{ matrix.gradle-flags }} --console=plain
       - name: Test report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -258,7 +289,9 @@ jobs:
 
   apple:
     name: Apple (XCFramework, tests on macOS and on the iOS simulator)
-    runs-on: macos-latest
+    # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]') }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -280,7 +313,7 @@ jobs:
 
   crates:
     name: Each crate alone (no uniffi feature)
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -295,7 +328,7 @@ jobs:
 
   audit:
     name: Vulnerabilities of the dependencies
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: taiki-e/install-action@v2
@@ -306,7 +339,7 @@ jobs:
   live-public:
     name: Contract of the public API (real Kraken)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -326,7 +359,7 @@ jobs:
   live-private:
     name: Contract of the private API (real Kraken, read only)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     env:
       KRAKEN_API_KEY: ${{ secrets.KRAKEN_API_KEY }}
       KRAKEN_API_SECRET: ${{ secrets.KRAKEN_API_SECRET }}
@@ -358,7 +391,7 @@ jobs:
     name: Test report
     needs: [test, kotlin-multiplatform, live-public, live-private]
     if: ${{ !cancelled() }}
-    runs-on: eden
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'eden' }}
     permissions:
       actions: read
       checks: write
