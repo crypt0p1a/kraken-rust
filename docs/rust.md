@@ -115,7 +115,8 @@ the pair (`AssetPair.pair_decimals`, `lot_decimals`).
 the version of the workspace, without their tests. The other crates are never published.
 
 1. Raise `version` in `Cargo.toml`: the one of `[workspace.package]` and the three of the published
-   crates in `[workspace.dependencies]`
+   crates in `[workspace.dependencies]`; and `defaultVersion` in `gradle/versions.gradle`, the
+   version of the Kotlin library
 2. Write the notes of the version in `changelogs/X.Y.Z.md` (Markdown). The CI checks it exists
 3. Once merged, tag `X.Y.Z` on `main` and push it: the release workflow checks the tag is the
    version of the code, then makes the GitHub release, its notes being the changelog
