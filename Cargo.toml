@@ -4,10 +4,7 @@ members = [
   "crates/kraken-crypto",
   "crates/kraken-network",
   "crates/kraken-spot-api",
-  "crates/kraken-dashboard",
   "crates/kraken-ffi",
-  "crates/kraken-trading-bot",
-  "crates/trading-notify",
   "crates/uniffi-bindgen",
 ]
 
@@ -23,23 +20,10 @@ repository = "https://github.com/crypt0p1a/kraken-rust"
 kraken-spot-api = { path = "crates/kraken-spot-api", version = "0.2.1" }
 kraken-crypto = { path = "crates/kraken-crypto", version = "0.2.1" }
 kraken-network = { path = "crates/kraken-network", version = "0.2.1" }
-kraken-trading-bot = { path = "crates/kraken-trading-bot" }
-trading-notify = { path = "crates/trading-notify" }
 
-# trading bot
-# the indicators of the market (ATR, EMA, linear regression), on candles in f64
-yata = { version = "0.7.0", default-features = false }
-# the managers copied by the virtual managers, picked at random
-fastrand = "2.3.0"
-humantime-serde = "1.1.1"
-# notifications: only the async dispatcher, on rustls
-ntfy = { version = "0.9.1", default-features = false, features = ["async-dispatcher", "rustls"] }
-rusqlite = { version = "0.44.0", features = ["bundled"] }
+# exact decimals: the amounts of the models
 rust_decimal = { version = "1.43.0", features = ["serde-str"] }
 rust_decimal_macros = "1"
-serde_norway = "0.9.42"
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
 # same versions as cex-spot-trading, to merge the providers later
 base64 = "0.23.1"
@@ -53,9 +37,6 @@ sha2 = "0.11.3"
 thiserror = "2.0.18"
 tokio = { version = "1", default-features = false }
 uniffi = "=0.32.0"
-
-# dashboard: the terminal UI, with its crossterm backend
-ratatui = "0.30.2"
 
 # tests only
 serde_ignored = "0.1.14"

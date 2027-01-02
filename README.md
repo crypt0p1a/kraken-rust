@@ -2,7 +2,10 @@
 ![Version](https://img.shields.io/badge/version-0.2.1-blue.svg?cacheSeconds=2592000)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> Kraken Spot REST client in Rust, exported through UniFFI, and a trading bot running on it
+> Kraken Spot REST client in Rust, exported through UniFFI
+
+The trading bot running on it lives in
+[kraken-trading-bot](https://github.com/crypt0p1a/kraken-trading-bot).
 
 Kraken counterpart of the Rust crate of
 [kotlin-cex-spot-trading](https://github.com/crypt0p1a/kotlin-cex-spot-trading) (CEX.IO): same
@@ -22,7 +25,6 @@ build and test.
 | I want to… | Guide |
 |------------|-------|
 | use the crates from Rust, or work on them | [Rust](docs/rust.md) |
-| run the trading bot, follow it on its dashboard | [Trading bot](docs/trading-bot.md) |
 | use the library from Kotlin: JVM, Android, iOS, macOS, Linux, Windows | [Kotlin Multiplatform](docs/kotlin-multiplatform.md) |
 | use the library from Swift: iOS, macOS, Linux | [Swift](docs/swift.md) |
 | build the native libraries (`.so`, `.a`, `.dylib`, `.dll`) | [Native libraries](docs/native-libraries.md) |
@@ -36,8 +38,6 @@ All the guides: [`docs/`](docs/README.md).
 ```sh
 cargo test --workspace                                     # Rust, offline
 ./gradlew :kraken-multiplatform:jvmTest                    # Kotlin, on the JVM
-cp managers.example.yaml managers.yaml && cp .env.example .env   # the bot: edit them, then
-docker compose up -d --build
 ```
 
 ## Crates
@@ -48,9 +48,6 @@ crates/
 ├── kraken-network   HTTP clients, rate limiter, nonce, answers, errors   ← kraken-crypto
 ├── kraken-spot-api       the endpoints, grouped by domain, and their models   ← kraken-network
 ├── kraken-ffi       UniFFI export: objects with async methods            ← kraken-spot-api, kraken-network
-├── kraken-trading-bot  the trading bot (executable, Docker)             ← kraken-spot-api, trading-notify
-├── kraken-dashboard the terminal dashboard of the bot (ratatui)         ← its SQLite database
-├── trading-notify   notifications of a trading bot through ntfy, i18n   ← ntfy
 └── uniffi-bindgen   the generator of the Kotlin and Swift bindings      ← uniffi (cli)
 ```
 
@@ -60,9 +57,6 @@ crates/
 | `kraken-network` | `PublicClient` (`GET /0/public`), `PrivateClient` (signed `POST /0/private`), `RateLimiter`, `RestOptions`, `KrakenError`, form encoding helpers |
 | `kraken-spot-api`     | `market`, `account`, `trading` (models + calls), `PublicApi` and `PrivateApi` facades     |
 | `kraken-ffi`     | `KrakenPublicApi`, `KrakenPrivateApi`, `KrakenRateLimiter`, `KrakenLogger`                |
-| `kraken-trading-bot` | the managers of [the trading bot](docs/trading-bot.md), port of `cex-trading-bot`     |
-| `kraken-dashboard` | the [dashboard](docs/trading-bot.md#dashboard) of the bot in the terminal: P&L, managers, orders, markets, decisions |
-| `trading-notify` | the [notifications](docs/trading-bot.md#notifications) of the bot: languages, texts, sending through ntfy |
 | `uniffi-bindgen` | `uniffi-bindgen`, `uniffi-bindgen-swift`: the [bindings](docs/native-libraries.md#bindings) of `kraken-ffi` |
 
 ## Usage
