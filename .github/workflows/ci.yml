@@ -66,12 +66,20 @@ jobs:
       - run: scripts/check-release.sh
 
   test:
-    name: Tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: Tests (${{ matrix.name }})
+    # the Mac of Cryptopia (m1-mac) for macOS, but GitHub's for the pull requests of forks: its
+    # runner keeps its files between the jobs, and the code of a fork doesn't run on it
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || matrix.os }}
+    # one Mac, one job at a time: a job that hangs doesn't hold the others
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [eden, ubuntu-24.04-arm, macos-latest, windows-latest]
+        include:
+          - { name: eden, os: eden }
+          - { name: ubuntu-24.04-arm, os: ubuntu-24.04-arm }
+          - { name: macos, mac: true }
+          - { name: windows-latest, os: windows-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -87,7 +95,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: junit-${{ matrix.os }}
+          name: junit-${{ matrix.name }}
           path: target/nextest/ci/junit.xml
           if-no-files-found: ignore
 
@@ -137,14 +145,16 @@ jobs:
 
   build:
     name: Build ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
+    runs-on: ${{ matrix.mac && (github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]')) || matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: android, os: eden, targets: android }
-          - { name: ios, os: macos-latest, targets: ios }
-          - { name: macos, os: macos-latest, targets: macos }
+          - { name: ios, mac: true, targets: ios }
+          - { name: macos, mac: true, targets: macos }
           - { name: linux-x86_64, os: eden, targets: x86_64-unknown-linux-gnu }
           - { name: linux-aarch64, os: ubuntu-24.04-arm, targets: aarch64-unknown-linux-gnu }
           - { name: windows, os: windows-latest, targets: windows }
@@ -258,7 +268,9 @@ jobs:
 
   apple:
     name: Apple (XCFramework, tests on macOS and on the iOS simulator)
-    runs-on: macos-latest
+    # see the job test: the Mac of Cryptopia, GitHub's for the pull requests of forks
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'macos-latest' || fromJSON('["self-hosted","macOS","ARM64"]') }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
